@@ -102,6 +102,81 @@ static void RunOSD_FrameAdvantage(GOBJ *ft, GOBJ *ft_sub) {
     }
 }
 
+static bool IsPlayerInitiatedTransition(const int from_state, const int to_state) {
+    switch (to_state) {
+        case ASID_FALL:
+            //special case to catch wiggle out of tumble. Normally fall isn't player initiated, but if you enter it from
+            //damage  fall or damage fly hi, then it is.
+            return from_state == ASID_DAMAGEFALL || from_state >= ASID_DAMAGEFLYHI;
+        //all of these are player initiated states.
+        case ASID_WALKSLOW ... ASID_JUMPAERIALB:
+        case ASID_ATTACK11 ... ASID_ATTACKAIRLW:
+        case ASID_LIGHTGET ... ASID_LIFTTURN:
+        case ASID_ESCAPEF ... ASID_ESCAPEAIR:
+        case ASID_SQUAT:
+        case ASID_PASS:
+        case ASID_CATCH:
+        case ASID_CATCHDASH:
+        case ASID_GUARDON:
+        case ASID_GUARDREFLECT:
+        case ASID_APPEALR:
+        case ASID_APPEALL:
+            return true;
+        default:
+            //everything above barrelcannonweight is a special move.
+            return to_state > ASID_BARRELCANNONWAIT;
+    }
+}
+
+static bool IsDamageState(const int state) {
+    switch (state) {
+        case ASID_DAMAGEHI1 ... ASID_DAMAGEFLYROLL:
+        case ASID_DAMAGEFALL:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool ActedOutOfDamage(const FighterData *data) {
+    int current_state = data->state_id;
+    //have to loop through all of them because you can be in multiple states in a frame and this list will include all of them.
+    for (int i = 0; i < countof(data->TM.state_prev); i++) {
+        const int prev_state = data->TM.state_prev[i];
+        if (IsDamageState(prev_state))
+            return IsPlayerInitiatedTransition(prev_state, current_state);
+        //This filters only the 'last frames' states. If you were in the state for more than 0 frames,
+        //then it was a genuine state you were in, and not just 'you were in multiple states last frame'
+        if (data->TM.state_prev_frames[i] != 0)
+            break;
+        current_state = prev_state;
+    }
+    return false;
+}
+
+static void RunOsd_ActOoHitstun(GOBJ *ft) {
+    FighterData *data = ft->userdata;
+
+    const bool in_damage_state = IsDamageState(data->state_id);
+    const bool exited_damage_state = !in_damage_state && ActedOutOfDamage(data);
+
+    const int player_action_frame = data->TM.post_hitstun_frames;
+    if (!in_damage_state) {
+        data->TM.post_hitstun_frames = 0;
+    } else if (data->flags.hitstun) {
+        const FtDamage *damage = (const FtDamage *)&data->state_var;
+        //If your remaining hitstun frames are 1f or lower, you will be out of hitstun next frame, meaning this is the
+        //1st frame you could act out of hitstun. Without this we would get an off by 1 error
+        data->TM.post_hitstun_frames = damage->hitstun <= 1.0f ? 1 : 0;
+    } else if (!data->flags.freeze) {
+        data->TM.post_hitstun_frames++;
+    }
+
+    if (exited_damage_state && player_action_frame > 0)
+        Message_Display(5, data->ply, player_action_frame == 1 ? MSGCOLOR_GREEN : MSGCOLOR_WHITE,
+                        "Act OoHitstun\nFrame %d", player_action_frame);
+}
+
 typedef struct {
     int osd_start_frame;
     int first_grab_hitbox_frame;
@@ -325,6 +400,10 @@ void OSD_Think(GOBJ *event) {
         if (ft) UpdateIASATracking(ft);
         if (ft_sub) UpdateIASATracking(ft_sub);
 
+        if (osd_enabled & (1u << OSD_ActOoHitstun)) {
+            if (ft) RunOsd_ActOoHitstun(ft);
+            if (ft_sub) RunOsd_ActOoHitstun(ft_sub);
+        }
 
         if (osd_enabled & (1u << OSD_FrameAdvantage)) RunOSD_FrameAdvantage(ft, ft_sub);
         if (osd_enabled & (1u << OSD_FighterSpecificTech)) {
