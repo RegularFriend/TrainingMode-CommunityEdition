@@ -2939,7 +2939,7 @@ struct FtCliffCatch
 };
 struct FtDamage
 {
-    float hitstun; // 0x2340
+    float hitstun; // 0x2340, number of frames of hitstun remaining.
     int x2344;
     int x2348;
     int x234c;
