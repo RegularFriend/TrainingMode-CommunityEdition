@@ -158,7 +158,7 @@ static void RunOsd_ActOoHitstun(GOBJ *ft) {
     FighterData *data = ft->userdata;
 
     const bool in_damage_state = IsDamageState(data->state_id);
-    const bool exited_damage_state = !in_damage_state && ActedOutOfDamage(data);
+    const bool acted_out_of_damage = !in_damage_state && ActedOutOfDamage(data);
 
     const int player_action_frame = data->TM.post_hitstun_frames;
     if (!in_damage_state) {
@@ -172,7 +172,7 @@ static void RunOsd_ActOoHitstun(GOBJ *ft) {
         data->TM.post_hitstun_frames++;
     }
 
-    if (exited_damage_state && player_action_frame > 0)
+    if (acted_out_of_damage && player_action_frame > 0)
         Message_Display(5, data->ply, player_action_frame == 1 ? MSGCOLOR_GREEN : MSGCOLOR_WHITE,
                         "Act OoHitstun\nFrame %d", player_action_frame);
 }
@@ -401,8 +401,9 @@ void OSD_Think(GOBJ *event) {
         if (ft_sub) UpdateIASATracking(ft_sub);
 
         if (osd_enabled & (1u << OSD_ActOoHitstun)) {
+            //we intentionally don't call it on ft_sub (nana). Nana is always AI controlled in hitstun
+            //and its just noise.
             if (ft) RunOsd_ActOoHitstun(ft);
-            if (ft_sub) RunOsd_ActOoHitstun(ft_sub);
         }
 
         if (osd_enabled & (1u << OSD_FrameAdvantage)) RunOSD_FrameAdvantage(ft, ft_sub);
