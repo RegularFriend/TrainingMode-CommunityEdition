@@ -141,7 +141,7 @@ static bool IsDamageState(const int state) {
 static bool ActedOutOfDamage(const FighterData *data) {
     int current_state = data->state_id;
     //have to loop through all of them because you can be in multiple states in a frame and this list will include all of them.
-    for (int i = 0; i < countof(data->TM.state_prev); i++) {
+    for (uint i = 0; i < countof(data->TM.state_prev); i++) {
         const int prev_state = data->TM.state_prev[i];
         if (IsDamageState(prev_state))
             return IsPlayerInitiatedTransition(prev_state, current_state);
