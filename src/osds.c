@@ -401,9 +401,13 @@ void OSD_Think(GOBJ *event) {
         if (ft_sub) UpdateIASATracking(ft_sub);
 
         if (osd_enabled & (1u << OSD_ActOoHitstun)) {
-            //we intentionally don't call it on ft_sub (nana). Nana is always AI controlled in hitstun
-            //and its just noise.
-            if (ft) RunOsd_ActOoHitstun(ft);
+            RunOsd_ActOoHitstun(ft);
+            const FighterData *ft_data = ft->userdata;
+            //We need to run it on ft_sub for sheik, but we don't want to run this on nana as she is always ai controller
+            //when acting out of hitstun, and it only causes noise.
+            if (ft_data && ft_data->kind == FTKIND_POPO) {
+                if (ft_sub) RunOsd_ActOoHitstun(ft_sub);
+            }
         }
 
         if (osd_enabled & (1u << OSD_FrameAdvantage)) RunOSD_FrameAdvantage(ft, ft_sub);
